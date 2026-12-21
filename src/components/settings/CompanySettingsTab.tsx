@@ -370,7 +370,7 @@ export default function CompanySettingsTab() {
           {/* Logo */}
           <div className="flex items-center gap-4">
             <div className="w-14 h-14 rounded-2xl bg-[var(--color-primary-soft)] border border-[var(--border-color)] flex items-center justify-center overflow-hidden shrink-0">
-              {form.logoUrl ? <img src={resolveAssetUrl(form.logoUrl) || ''} alt="Logo" className="w-full h-full object-cover" /> : <Building2 className="w-6 h-6 text-[var(--color-primary)]" />}
+              {form.logoUrl ? <img src={resolveAssetUrl(form.logoUrl) || ''} alt="Logo" className="w-full h-full object-contain" /> : <Building2 className="w-6 h-6 text-[var(--color-primary)]" />}
             </div>
             <div className="flex-1 min-w-0 space-y-1.5">
               <div className="font-semibold text-[var(--text-secondary)]">Company Logo</div>

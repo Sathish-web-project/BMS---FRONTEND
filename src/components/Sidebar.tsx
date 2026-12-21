@@ -141,12 +141,12 @@ export default function Sidebar({ activePage, onNavigate, open, onToggle, unread
           onClick={() => onNavigate(isAdmin ? 'dashboard' : 'tasks')}
           className="flex items-center gap-3 min-w-0 cursor-pointer"
         >
-          <div className={`w-9 h-9 rounded-xl ${companyBranding.logoUrl ? 'bg-[var(--bg-elevated)] border border-[var(--border-color)]' : 'bg-gradient-premium'} flex items-center justify-center shrink-0 shadow-[var(--shadow-sm)] relative overflow-hidden`}>
+          <div className={`w-9 h-9 rounded-xl ${companyBranding.logoUrl ? 'bg-[var(--bg-elevated)] border border-[var(--border-color)] p-0.5' : 'bg-gradient-premium'} flex items-center justify-center shrink-0 shadow-[var(--shadow-sm)] relative overflow-hidden`}>
             {companyBranding.logoUrl ? (
               <img
                 src={companyBranding.logoUrl}
                 alt={companyBranding.companyName}
-                className="w-full h-full object-cover"
+                className="w-full h-full object-contain"
               />
             ) : (
               <>

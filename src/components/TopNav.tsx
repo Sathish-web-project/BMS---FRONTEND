@@ -106,17 +106,22 @@ export default function TopNav({
   }, [])
 
   useEffect(() => {
+    const onUpdated = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+      fetchNotifications()
+    }
     fetchNotifications()
-    const onUpdated = () => fetchNotifications()
     window.addEventListener('notifications:updated', onUpdated)
     window.addEventListener('focus', onUpdated)
+    document.addEventListener('visibilitychange', onUpdated)
     const timer = window.setInterval(onUpdated, 15000)
     return () => {
       window.removeEventListener('notifications:updated', onUpdated)
       window.removeEventListener('focus', onUpdated)
+      document.removeEventListener('visibilitychange', onUpdated)
       window.clearInterval(timer)
     }
-  }, [activePage])
+  }, [])
 
   const fetchNotifications = async () => {
     try {
