@@ -1,28 +1,44 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback, lazy, Suspense } from 'react'
 import Sidebar from './components/Sidebar'
 import TopNav from './components/TopNav'
-import Dashboard from './pages/Dashboard'
-import Leads from './pages/Leads'
-import Pipeline from './pages/Pipeline'
-import Contacts from './pages/Contacts'
-import ProjectManagement from './pages/ProjectManagement'
-import AIAssistant from './pages/AIAssistant'
-import Reports from './pages/Reports'
-import Settings from './pages/Settings'
-import Meetings from './pages/Meetings'
-import Tasks from './pages/Tasks'
-import Expenses from './pages/Expenses'
-import Invoices from './pages/Invoices'
-import Payments from './pages/Payments'
-import TeamManagement from './pages/TeamManagement'
-import Designations from './pages/Designations'
-import RolesPermissions from './pages/RolesPermissions'
-import UsersManagement from './pages/UsersManagement'
-import Services from './pages/Services'
-import Portfolio from './pages/Portfolio'
-import Clients from './pages/Clients'
-import Notifications from './pages/Notifications'
 import Login from './pages/Login'
+
+const Dashboard = lazy(() => import('./pages/Dashboard'))
+const Leads = lazy(() => import('./pages/Leads'))
+const Pipeline = lazy(() => import('./pages/Pipeline'))
+const Contacts = lazy(() => import('./pages/Contacts'))
+const ProjectManagement = lazy(() => import('./pages/ProjectManagement'))
+const AIAssistant = lazy(() => import('./pages/AIAssistant'))
+const Reports = lazy(() => import('./pages/Reports'))
+const Settings = lazy(() => import('./pages/Settings'))
+const Meetings = lazy(() => import('./pages/Meetings'))
+const Tasks = lazy(() => import('./pages/Tasks'))
+const Expenses = lazy(() => import('./pages/Expenses'))
+const Invoices = lazy(() => import('./pages/Invoices'))
+const Payments = lazy(() => import('./pages/Payments'))
+const TeamManagement = lazy(() => import('./pages/TeamManagement'))
+const Designations = lazy(() => import('./pages/Designations'))
+const RolesPermissions = lazy(() => import('./pages/RolesPermissions'))
+const UsersManagement = lazy(() => import('./pages/UsersManagement'))
+const Services = lazy(() => import('./pages/Services'))
+const Portfolio = lazy(() => import('./pages/Portfolio'))
+const Clients = lazy(() => import('./pages/Clients'))
+const Notifications = lazy(() => import('./pages/Notifications'))
+
+function PageSkeleton() {
+  return (
+    <div className="space-y-4 animate-pulse" aria-busy="true" aria-label="Loading module">
+      <div className="h-8 w-56 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)]" />
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="h-24 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)]" />
+        <div className="h-24 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)]" />
+        <div className="h-24 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)]" />
+        <div className="h-24 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)]" />
+      </div>
+      <div className="h-72 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)]" />
+    </div>
+  )
+}
 
 import api, { clearAuthStorage, getStoredToken } from './utils/api'
 import { hasModulePermission, isAdminRole, RolePermissionMatrix } from './utils/rbac'
@@ -123,8 +139,8 @@ export default function App() {
     setActivePage('dashboard')
   }
 
-  const refreshUnreadNotifications = () => {
-    if (!isAuthenticated) return;
+  const refreshUnreadNotifications = useCallback(() => {
+    if (!isAuthenticated || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return;
     api.get('/modules/notifications')
       .then((res) => {
         const raw: any[] = res.data?.data || [];
@@ -139,7 +155,7 @@ export default function App() {
         setUnreadNotifications(unread);
       })
       .catch(() => { /* ignore */ });
-  };
+  }, [isAuthenticated]);
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -150,8 +166,8 @@ export default function App() {
             setRbacPermissions(res.data.data.permissions || null);
             const resolvedRole = res.data.data.rawRole || res.data.data.role || 'ADMIN';
             setUserRole(resolvedRole);
-            if (!isAdminRole(resolvedRole) && activePage === 'dashboard') {
-              setActivePage('tasks');
+            if (!isAdminRole(resolvedRole)) {
+              setActivePage((prev) => (prev === 'dashboard' ? 'tasks' : prev));
             }
           }
         })
@@ -161,20 +177,22 @@ export default function App() {
     refreshUnreadNotifications();
     window.addEventListener('rbac:updated', fetchMyPerms);
     return () => window.removeEventListener('rbac:updated', fetchMyPerms);
-  }, [isAuthenticated, activePage]);
+  }, [isAuthenticated, refreshUnreadNotifications]);
 
   useEffect(() => {
     if (!isAuthenticated) return;
     const onUpdated = () => refreshUnreadNotifications();
     window.addEventListener('notifications:updated', onUpdated);
     window.addEventListener('focus', onUpdated);
+    document.addEventListener('visibilitychange', onUpdated);
     const timer = window.setInterval(onUpdated, 15000);
     return () => {
       window.removeEventListener('notifications:updated', onUpdated);
       window.removeEventListener('focus', onUpdated);
+      document.removeEventListener('visibilitychange', onUpdated);
       window.clearInterval(timer);
     };
-  }, [isAuthenticated]);
+  }, [isAuthenticated, refreshUnreadNotifications]);
 
   const pageModuleMap: Partial<Record<Page, string>> = {
     leads: 'Leads',
@@ -201,42 +219,45 @@ export default function App() {
     settings: 'Settings',
   };
 
-  const pageComponents: Record<Page, React.ReactElement> = {
-    dashboard: <Dashboard onNavigate={setActivePage} userRole={userRole} />,
-    leads: <Leads onNavigate={setActivePage} rbacPermissions={rbacPermissions} userRole={userRole} />,
-    contacts: <Contacts onNavigate={setActivePage} rbacPermissions={rbacPermissions} userRole={userRole} />,
-    pipeline: <Pipeline />,
-    meetings: <Meetings onNavigate={setActivePage} />,
-    tasks: <Tasks onNavigate={setActivePage} />,
-    projects: <ProjectManagement defaultCategory="all" onNavigate={setActivePage} />,
-    ai: <AIAssistant onNavigate={setActivePage} rbacPermissions={rbacPermissions} userRole={userRole} />,
-    notifications: <Notifications onNavigate={setActivePage} rbacPermissions={rbacPermissions} userRole={userRole} />,
-    reports: <Reports onNavigate={setActivePage} rbacPermissions={rbacPermissions} userRole={userRole} />,
-    settings: <Settings onLogout={handleLogout} themeMode={themeMode} onSetThemeMode={setThemeMode} />,
-    'agent-requirements': <AIAssistant onNavigate={setActivePage} rbacPermissions={rbacPermissions} userRole={userRole} initialCategory="CRM Intelligence" />,
-    'agent-scoring': <AIAssistant onNavigate={setActivePage} rbacPermissions={rbacPermissions} userRole={userRole} initialCategory="CRM Intelligence" />,
-    'agent-meetings': <AIAssistant onNavigate={setActivePage} rbacPermissions={rbacPermissions} userRole={userRole} initialCategory="Meeting Intelligence" />,
-    'agent-negotiation': <AIAssistant onNavigate={setActivePage} rbacPermissions={rbacPermissions} userRole={userRole} initialCategory="Business Recommendations" />,
-    'agent-proposals': <AIAssistant onNavigate={setActivePage} rbacPermissions={rbacPermissions} userRole={userRole} initialCategory="Business Recommendations" />,
-    'agent-planning': <AIAssistant onNavigate={setActivePage} rbacPermissions={rbacPermissions} userRole={userRole} initialCategory="Project Intelligence" />,
-    'agent-tasks': <AIAssistant onNavigate={setActivePage} rbacPermissions={rbacPermissions} userRole={userRole} initialCategory="Project Intelligence" />,
-    'agent-team': <AIAssistant onNavigate={setActivePage} rbacPermissions={rbacPermissions} userRole={userRole} initialCategory="Project Intelligence" />,
-    'agent-progress': <AIAssistant onNavigate={setActivePage} rbacPermissions={rbacPermissions} userRole={userRole} initialCategory="Business Intelligence" />,
-    'agent-deployment': <AIAssistant onNavigate={setActivePage} rbacPermissions={rbacPermissions} userRole={userRole} initialCategory="Project Intelligence" />,
-    'agent-maintenance': <AIAssistant onNavigate={setActivePage} rbacPermissions={rbacPermissions} userRole={userRole} initialCategory="Business Recommendations" />,
-    'clients': <Clients onNavigate={setActivePage} rbacPermissions={rbacPermissions} userRole={userRole} />,
-    'projects-all': <ProjectManagement defaultCategory="all" onNavigate={setActivePage} />,
-    'projects-active': <ProjectManagement defaultCategory="active" onNavigate={setActivePage} />,
-    'projects-completed': <ProjectManagement defaultCategory="completed" onNavigate={setActivePage} />,
-    'expenses': <Expenses />,
-    'invoice': <Invoices />,
-    'payment': <Payments />,
-    'team-management': <TeamManagement rbacPermissions={rbacPermissions} userRole={userRole} />,
-    'designation': <Designations rbacPermissions={rbacPermissions} userRole={userRole} onNavigate={setActivePage} />,
-    'roles-permissions': <RolesPermissions />,
-    'users': <UsersManagement rbacPermissions={rbacPermissions} userRole={userRole} />,
-    'services': <Services onNavigate={setActivePage} />,
-    'portfolio': <Portfolio />,
+  const renderActivePage = () => {
+    switch (activePage) {
+      case 'dashboard': return <Dashboard onNavigate={setActivePage} userRole={userRole} />
+      case 'leads': return <Leads onNavigate={setActivePage} rbacPermissions={rbacPermissions} userRole={userRole} />
+      case 'contacts': return <Contacts onNavigate={setActivePage} rbacPermissions={rbacPermissions} userRole={userRole} />
+      case 'pipeline': return <Pipeline />
+      case 'meetings': return <Meetings onNavigate={setActivePage} />
+      case 'tasks': return <Tasks onNavigate={setActivePage} />
+      case 'projects':
+      case 'projects-all': return <ProjectManagement defaultCategory="all" onNavigate={setActivePage} />
+      case 'projects-active': return <ProjectManagement defaultCategory="active" onNavigate={setActivePage} />
+      case 'projects-completed': return <ProjectManagement defaultCategory="completed" onNavigate={setActivePage} />
+      case 'ai': return <AIAssistant onNavigate={setActivePage} rbacPermissions={rbacPermissions} userRole={userRole} />
+      case 'notifications': return <Notifications onNavigate={setActivePage} rbacPermissions={rbacPermissions} userRole={userRole} />
+      case 'reports': return <Reports onNavigate={setActivePage} rbacPermissions={rbacPermissions} userRole={userRole} />
+      case 'settings': return <Settings onLogout={handleLogout} themeMode={themeMode} onSetThemeMode={setThemeMode} />
+      case 'agent-requirements':
+      case 'agent-scoring': return <AIAssistant onNavigate={setActivePage} rbacPermissions={rbacPermissions} userRole={userRole} initialCategory="CRM Intelligence" />
+      case 'agent-meetings': return <AIAssistant onNavigate={setActivePage} rbacPermissions={rbacPermissions} userRole={userRole} initialCategory="Meeting Intelligence" />
+      case 'agent-negotiation':
+      case 'agent-proposals':
+      case 'agent-maintenance': return <AIAssistant onNavigate={setActivePage} rbacPermissions={rbacPermissions} userRole={userRole} initialCategory="Business Recommendations" />
+      case 'agent-planning':
+      case 'agent-tasks':
+      case 'agent-team':
+      case 'agent-deployment': return <AIAssistant onNavigate={setActivePage} rbacPermissions={rbacPermissions} userRole={userRole} initialCategory="Project Intelligence" />
+      case 'agent-progress': return <AIAssistant onNavigate={setActivePage} rbacPermissions={rbacPermissions} userRole={userRole} initialCategory="Business Intelligence" />
+      case 'clients': return <Clients onNavigate={setActivePage} rbacPermissions={rbacPermissions} userRole={userRole} />
+      case 'expenses': return <Expenses />
+      case 'invoice': return <Invoices />
+      case 'payment': return <Payments />
+      case 'team-management': return <TeamManagement rbacPermissions={rbacPermissions} userRole={userRole} />
+      case 'designation': return <Designations rbacPermissions={rbacPermissions} userRole={userRole} onNavigate={setActivePage} />
+      case 'roles-permissions': return <RolesPermissions />
+      case 'users': return <UsersManagement rbacPermissions={rbacPermissions} userRole={userRole} />
+      case 'services': return <Services onNavigate={setActivePage} />
+      case 'portfolio': return <Portfolio />
+      default: return <Dashboard onNavigate={setActivePage} userRole={userRole} />
+    }
   }
 
   if (!isAuthenticated) {
@@ -297,7 +318,9 @@ export default function App() {
                   </p>
                 </div>
               ) : (
-                pageComponents[activePage]
+                <Suspense fallback={<PageSkeleton />}>
+                  {renderActivePage()}
+                </Suspense>
               )}
             </div>
           </main>
