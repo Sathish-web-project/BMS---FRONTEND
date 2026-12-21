@@ -83,8 +83,10 @@ export type Page =
   | 'services'
   | 'portfolio'
 export default function App() {
-  const [isAuthenticated, setIsAuthenticated] = useState(() => Boolean(getStoredToken('accessToken')))
+  // Always require fresh Sign-In on every full browser load / refresh
+  const [isAuthenticated, setIsAuthenticated] = useState(false)
   const [activePage, setActivePage] = useState<Page>('dashboard')
+  const [previousPage, setPreviousPage] = useState<Page>('dashboard')
   const [sidebarOpen, setSidebarOpen] = useState(() => (typeof window !== 'undefined' ? window.innerWidth >= 1024 : true))
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => {
     try {
@@ -130,14 +132,58 @@ export default function App() {
     })
   }
 
-  const handleLogout = () => {
+  // On full browser load / refresh: revoke this browser's session token and clear auth storage
+  // so no stale credentials survive and the user must sign in again.
+  useEffect(() => {
+    const existingRefresh = getStoredToken('refreshToken')
+    const existingAccess = getStoredToken('accessToken')
+    if (existingRefresh || existingAccess) {
+      api.post('/auth/logout', { refreshToken: existingRefresh }).catch(() => {})
+      clearAuthStorage()
+    }
+
+    const onForcedLogout = () => {
+      setRbacPermissions(null)
+      setIsAuthenticated(false)
+      setActivePage('dashboard')
+      setPreviousPage('dashboard')
+    }
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) {
+        clearAuthStorage()
+        onForcedLogout()
+      }
+    }
+
+    window.addEventListener('auth:logout', onForcedLogout)
+    window.addEventListener('pageshow', onPageShow)
+    return () => {
+      window.removeEventListener('auth:logout', onForcedLogout)
+      window.removeEventListener('pageshow', onPageShow)
+    }
+  }, [])
+
+  const navigateTo = useCallback((next: Page) => {
+    setActivePage((prev) => {
+      if (prev !== next && next === 'settings') {
+        setPreviousPage(prev)
+      }
+      return next
+    })
+  }, [])
+
+  const handleLogout = useCallback(() => {
     api.post('/auth/logout', { refreshToken: getStoredToken('refreshToken') }).catch(() => {})
     clearAuthStorage()
     window.dispatchEvent(new Event('auth:logout'))
     setRbacPermissions(null)
     setIsAuthenticated(false)
     setActivePage('dashboard')
-  }
+    setPreviousPage('dashboard')
+    if (typeof window !== 'undefined' && window.history?.replaceState) {
+      window.history.replaceState(null, '', '/')
+    }
+  }, [])
 
   const refreshUnreadNotifications = useCallback(() => {
     if (!isAuthenticated || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return;
@@ -283,7 +329,7 @@ export default function App() {
         <Sidebar
           activePage={activePage}
           onNavigate={(p) => {
-            setActivePage(p)
+            navigateTo(p)
             if (typeof window !== 'undefined' && window.innerWidth < 768) {
               setSidebarOpen(false)
             }
@@ -300,12 +346,13 @@ export default function App() {
         >
           <TopNav
             activePage={activePage}
+            previousPage={previousPage}
             darkMode={darkMode}
             themeMode={themeMode}
             onSetThemeMode={setThemeMode}
             onToggleDark={handleToggleDark}
             onMenuToggle={() => setSidebarOpen((p) => !p)}
-            onNavigate={setActivePage}
+            onNavigate={navigateTo}
             onLogout={handleLogout}
           />
           <main className="flex-1 p-4 sm:p-6 overflow-y-auto min-h-0">

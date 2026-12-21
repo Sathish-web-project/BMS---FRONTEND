@@ -7,6 +7,7 @@ import { Search, Bell, Sun, Moon, Monitor, Plus, Menu, ChevronDown, Check, Spark
 
 interface TopNavProps {
   activePage: Page
+  previousPage?: Page
   darkMode: boolean
   themeMode?: ThemeMode
   onSetThemeMode?: (mode: ThemeMode) => void
@@ -74,6 +75,7 @@ const quickSearchRoutes: Array<{ page: Page; label: string; section: string }> =
 
 export default function TopNav({
   activePage,
+  previousPage = 'dashboard',
   darkMode,
   themeMode = darkMode ? 'dark' : 'light',
   onSetThemeMode,
@@ -91,7 +93,42 @@ export default function TopNav({
   const [isCreatingProject, setIsCreatingProject] = useState(false)
   const [newProjectTitle, setNewProjectTitle] = useState('')
   const searchInputRef = useRef<HTMLInputElement | null>(null)
+  const profileContainerRef = useRef<HTMLDivElement | null>(null)
+  const themeContainerRef = useRef<HTMLDivElement | null>(null)
   const { profile } = useUser()
+
+  // Close profile/theme dropdowns cleanly on outside click (mouse + touch) or Escape
+  useEffect(() => {
+    if (!profileOpen && !themeOpen) return
+
+    const handlePointerDown = (e: PointerEvent) => {
+      const target = e.target as Node | null
+      if (!target) return
+      if (profileOpen && profileContainerRef.current && !profileContainerRef.current.contains(target)) {
+        setProfileOpen(false)
+        if (activePage === 'settings' && previousPage !== 'settings') {
+          onNavigate(previousPage)
+        }
+      }
+      if (themeOpen && themeContainerRef.current && !themeContainerRef.current.contains(target)) {
+        setThemeOpen(false)
+      }
+    }
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setProfileOpen(false)
+        setThemeOpen(false)
+      }
+    }
+
+    document.addEventListener('pointerdown', handlePointerDown)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [profileOpen, themeOpen, activePage, previousPage, onNavigate])
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -314,7 +351,7 @@ export default function TopNav({
           </div>
 
           {/* Theme Switcher (Light / Dark / System) */}
-          <div className="relative">
+          <div className="relative" ref={themeContainerRef}>
             <button
               type="button"
               onClick={() => {
@@ -377,7 +414,7 @@ export default function TopNav({
           </div>
 
           {/* Profile Dropdown */}
-          <div className="relative">
+          <div className="relative" ref={profileContainerRef}>
             <button
               type="button"
               onClick={() => {
